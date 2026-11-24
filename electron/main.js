@@ -30,6 +30,25 @@ app.on("second-instance", () => {
   }
 });
 
+// ── URL allowlist for shell.openExternal ──────────────────────────
+const ALLOWED_EXTERNAL_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
+
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return ALLOWED_EXTERNAL_PROTOCOLS.has(parsed.protocol);
+  } catch {
+    return false;
+  }
+}
+
+function openExternalSafe(rawUrl) {
+  if (isSafeExternalUrl(rawUrl)) {
+    shell.openExternal(rawUrl);
+  }
+}
+
 // ── Icon helper ───────────────────────────────────────────────────
 function getIconPath(name = "icon") {
   const base = isDev
@@ -82,7 +101,6 @@ function createMainWindow() {
   // ── Load app ────────────────────────────────────────────────────
   if (isDev) {
     mainWindow.loadURL("http://localhost:3000");
-    mainWindow.webContents.openDevTools({ mode: "detach" });
   } else {
     mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   }
@@ -109,9 +127,9 @@ function createMainWindow() {
 
   mainWindow.on("closed", () => { mainWindow = null; });
 
-  // ── External links → browser ─────────────────────────────────────
+  // ── External links → browser (allowlisted protocols only) ────────
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openExternalSafe(url);
     return { action: "deny" };
   });
 }
@@ -162,14 +180,14 @@ function buildTrayMenu(driverOnline = false) {
         dialog.showMessageBox(mainWindow, {
           type:    "info",
           title:   "Up to date",
-          message: "Cubiny v4.0.0 is the latest version.",
+          message: `Cubiny v${app.getVersion()} is the latest version.`,
           buttons: ["OK"],
         });
       },
     },
     {
       label: "Send Feedback",
-      click: () => shell.openExternal("mailto:support@cubiny.pk"),
+      click: () => openExternalSafe("mailto:support@cubiny.pk"),
     },
     { type: "separator" },
     {
@@ -262,8 +280,8 @@ ipcMain.on("driver:status-change", (_, { isOnline }) => {
   );
 });
 
-// ── Open external URL ─────────────────────────────────────────────
-ipcMain.on("shell:open-url", (_, url) => shell.openExternal(url));
+// ── Open external URL (protocol-validated) ────────────────────────
+ipcMain.on("shell:open-url", (_, url) => openExternalSafe(url));
 
 // ── Show native open-file dialog ──────────────────────────────────
 ipcMain.handle("dialog:open-file", async (_, opts = {}) => {
@@ -299,7 +317,7 @@ app.whenReady().then(() => {
     app.setAboutPanelOptions({
       applicationName:    "Cubiny",
       applicationVersion: app.getVersion(),
-      version:            "4.0.0",
+      version:            app.getVersion(),
       copyright:          "© 2026 Cubiny Technologies",
       website:            "https://cubiny.pk",
     });

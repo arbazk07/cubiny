@@ -29,8 +29,10 @@ contextBridge.exposeInMainWorld("cubinyDriver", {
   setStatus: (isOnline) => ipcRenderer.send("driver:status-change", { isOnline }),
   // Receive tray "Go Online/Offline" clicks
   onTrayToggle: (cb) => {
-    ipcRenderer.on("tray:toggle-availability", () => cb());
-    return () => ipcRenderer.removeAllListeners("tray:toggle-availability");
+    if (typeof cb !== "function") return () => {};
+    const listener = () => cb();
+    ipcRenderer.on("tray:toggle-availability", listener);
+    return () => ipcRenderer.removeListener("tray:toggle-availability", listener);
   },
 });
 
