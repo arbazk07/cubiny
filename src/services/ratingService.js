@@ -19,15 +19,22 @@
 export const DRIVER_FLAG_THRESHOLD  = 3.5;
 export const RIDER_FLAG_THRESHOLD   = 3.0;
 
+function sanitizeScore(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return null;
+  return Math.min(5, Math.max(0, num));
+}
+
 /**
  * Checks if a driver should be flagged.
  * Mirrors the MySQL AFTER UPDATE trigger on the drivers table.
  */
 export function checkDriverRatingTrigger(averageRating) {
+  const safe = sanitizeScore(averageRating) ?? 0;
   return {
-    isFlagged: averageRating < DRIVER_FLAG_THRESHOLD,
+    isFlagged: safe < DRIVER_FLAG_THRESHOLD,
     threshold: DRIVER_FLAG_THRESHOLD,
-    delta:     (averageRating - DRIVER_FLAG_THRESHOLD).toFixed(2),
+    delta:     (safe - DRIVER_FLAG_THRESHOLD).toFixed(2),
   };
 }
 
@@ -35,20 +42,26 @@ export function checkDriverRatingTrigger(averageRating) {
  * Checks if a rider should be warned.
  */
 export function checkRiderRatingTrigger(averageRating) {
+  const safe = sanitizeScore(averageRating) ?? 0;
   return {
-    isFlagged: averageRating < RIDER_FLAG_THRESHOLD,
+    isFlagged: safe < RIDER_FLAG_THRESHOLD,
     threshold: RIDER_FLAG_THRESHOLD,
   };
 }
 
 /**
  * Computes the average rating from an array of rating objects.
+ * Ignores entries with invalid/non-numeric scores.
  * @param {Array<{score: number}>} ratings
  */
 export function computeAverageRating(ratings = []) {
-  if (!ratings.length) return 0;
-  const sum = ratings.reduce((acc, r) => acc + r.score, 0);
-  return parseFloat((sum / ratings.length).toFixed(1));
+  if (!Array.isArray(ratings) || !ratings.length) return 0;
+  const validScores = ratings
+    .map(r => sanitizeScore(r?.score))
+    .filter(s => s !== null);
+  if (!validScores.length) return 0;
+  const sum = validScores.reduce((acc, s) => acc + s, 0);
+  return parseFloat((sum / validScores.length).toFixed(1));
 }
 
 /**

@@ -13,26 +13,27 @@ const SURGE_RULES = [
   { from: 0,  to: 5,  multiplier: 1.2, label: "Late Night"    },
 ];
 
-function getCurrentSurge() {
-  const hour = new Date().getHours();
+export function getCurrentSurge(now = new Date()) {
+  const date = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  const hour = date.getHours();
   return SURGE_RULES.find(r => hour >= r.from && hour < r.to) ?? null;
 }
 
-export function calcFare(type = "Economy", distanceKm, durationMin) {
-  // ← BUG FIX: guard NaN inputs
+export function calcFare(type = "Economy", distanceKm, durationMin, now = new Date()) {
   const dist = Math.max(0, Number(distanceKm) || 0);
   const dur  = Math.max(0, Number(durationMin) || 0);
   const rate = BASE_RATES[type] ?? BASE_RATES.Economy;
   const base = rate.base + dist * rate.perKm + dur * rate.perMin;
 
-  const surge = getCurrentSurge();
+  const surge = getCurrentSurge(now);
   const mult  = surge ? surge.multiplier : 1;
   const final = Math.round(base * mult);
 
-  const etaMin = Math.round(dur * 0.9 + dist * 1.2);
+  const rawEta = Math.round(dur * 0.9 + dist * 1.2);
+  const etaMin = dist > 0 || dur > 0 ? Math.max(1, rawEta) : 0;
 
   return {
-    id:           type,
+    id:           BASE_RATES[type] ? type : "Economy",
     baseFare:     Math.round(base),
     finalFare:    final,
     multiplier:   mult,
@@ -43,6 +44,6 @@ export function calcFare(type = "Economy", distanceKm, durationMin) {
   };
 }
 
-export function getAllFares(distanceKm, durationMin) {
-  return Object.keys(BASE_RATES).map(t => calcFare(t, distanceKm, durationMin));
+export function getAllFares(distanceKm, durationMin, now = new Date()) {
+  return Object.keys(BASE_RATES).map(t => calcFare(t, distanceKm, durationMin, now));
 }
