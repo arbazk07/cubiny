@@ -20,6 +20,9 @@ export const DRIVER_FLAG_THRESHOLD  = 3.5;
 export const RIDER_FLAG_THRESHOLD   = 3.0;
 
 function sanitizeScore(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") {
+    return null;
+  }
   const num = Number(value);
   if (!Number.isFinite(num)) return null;
   return Math.min(5, Math.max(0, num));
