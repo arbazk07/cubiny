@@ -560,6 +560,7 @@ Run all scripts from inside the `cubiny-desktop/` directory.
 | **Dev (full app)** | `npm run dev` | Starts Vite + Electron concurrently |
 | **Dev (web only)** | `npm run vite` | Starts Vite dev server at `localhost:3000` |
 | **Build** | `npm run build` | Compiles React app to `dist/` |
+| **Test** | `npm test` | Runs `node --test` unit suite for fare & rating services |
 | **Preview** | `npm run preview` | Preview the production build in browser |
 | **Package (all)** | `npm run dist` | Build + package for current OS |
 | **Package (Windows)** | `npm run dist:win` | Build `.exe` NSIS installer |
@@ -648,6 +649,15 @@ All bugs from Iterations 1–6 were identified and resolved. This section docume
 | 15 | `mockData.js` | Revenue breakdown colors used old dark-theme CSS vars (`--blu2`, `--v3`, `--amb`) that no longer existed | Replaced with direct hex values: `#2563EB`, `#8B5CF6`, `#F59E0B` |
 | 16 | Multiple `*.jsx` | `sed` regex during palette migration consumed closing `"` of `"var(--grn2)"` → `"var(--grn2)` (9 broken string literals causing parse errors) | Surgical per-line fix restoring all closing quotes in `AdminPanel`, `EarningsPage`, `VehiclesPage`, `ComplaintsPage`, `WalletPage` |
 | 17 | `postcss.config.js` | Module type mismatch — `postcss.config.js` used CommonJS syntax in an ES Module package | Added `"type": "module"` to `package.json` to resolve CJS/ESM conflict |
+
+### Security & Reliability Hardening (Iteration 8)
+
+| # | File | Issue | Fix |
+|---|------|-------|-----|
+| 18 | `electron/main.js` | **Unrestricted `shell.openExternal`** — accepted arbitrary URL protocols from renderer/window opens | Added `isSafeExternalUrl()` allowlisting only `https:`, `http:`, and `mailto:`, removed duplicate `openDevTools()`, and synced dialog/About versions to `app.getVersion()` |
+| 19 | `electron/preload.js` | **`removeAllListeners` leak** — `onTrayToggle` cleanup cleared every listener on the channel | Scoped cleanup to `ipcRenderer.removeListener()` for the registered callback only |
+| 20 | `src/services/ratingService.js` | **`null` coerced to `0`** — invalid/null rating scores dragged down averages | Hardened `sanitizeScore()` to reject `null`, `undefined`, booleans, empty strings, and `NaN` |
+| 21 | `src/services/fareService.js` & CI | Non-deterministic surge testing & no CI | Added injectable `now` clock parameter, native `node:test` suite (`tests/services.test.js`), and GitHub Actions CI (`npm test` + `npm run build`) |
 
 ---
 
